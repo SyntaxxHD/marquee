@@ -1,6 +1,6 @@
 <script lang="ts">
   import { get } from 'svelte/store'
-  import { Play, Square, Trash2, Upload, Settings, Eraser, Zap } from 'lucide-svelte'
+  import { Upload, Settings, Eraser, Trash2 } from 'lucide-svelte'
   import { rpc } from '../rpc.ts'
   import { appState, toastMessage } from '../store.ts'
   import { ShowPhase, CueMode, AppScreen } from '$shared/app-state.ts'

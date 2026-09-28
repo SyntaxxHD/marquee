@@ -123,7 +123,7 @@ export async function loadConfig(): Promise<Config> {
   const adSourceConfig = userConfig.adSourceConfig ?? { type: 'local', dir: '' }
   const trailerSourceConfig = userConfig.trailerSourceConfig ?? { type: 'local', dir: '' }
 
-  if (adSourceConfig.type === 'local') {
+  if (adSourceConfig.type === 'local' && (userConfig.adCount ?? 4) > 0) {
     try {
       await stat(resolve(adSourceConfig.dir))
     } catch {
@@ -133,7 +133,7 @@ export async function loadConfig(): Promise<Config> {
     }
   }
 
-  if (trailerSourceConfig.type === 'local') {
+  if (trailerSourceConfig.type === 'local' && (userConfig.trailerCount ?? 3) > 0) {
     try {
       await stat(resolve(trailerSourceConfig.dir))
     } catch {

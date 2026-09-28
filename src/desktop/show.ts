@@ -9,7 +9,7 @@ import { getLightsPluginFor } from '../lights/registry.ts'
 import type { LightsClient } from '../lights/types.ts'
 import { concatSegments } from '../services/assemble.ts'
 import { probeFileDuration } from '../services/player.ts'
-import { AppScreen, CueMode, CueStatus, ShowPhase } from '../shared/app-state.ts'
+import { AppScreen, CueId, CueMode, CueStatus, ShowPhase } from '../shared/app-state.ts'
 import type { CueItem } from '../shared/app-state.ts'
 import { MarqueeError } from '../utils/errors.ts'
 import { loadSession, saveSession } from '../utils/session.ts'
@@ -115,7 +115,7 @@ function buildShowCues({
     startupDelayMs > 0
       ? [
           {
-            id: '__stream-startup__',
+            id: CueId.StreamStartup,
             label: 'Opening stream…',
             durationMs: startupDelayMs,
             status: CueStatus.Pending
@@ -126,11 +126,10 @@ function buildShowCues({
   const lightsDim: CueItem[] = lightsCtx
     ? [
         {
-          id: '__lights-dim__',
+          id: CueId.LightsDim,
           label: `Lights → ${dimPercent}%`,
           durationMs: null,
-          status: CueStatus.Pending,
-          concurrent: startupDelayMs > 0
+          status: CueStatus.Pending
         }
       ]
     : []
@@ -138,7 +137,7 @@ function buildShowCues({
   const lightsOff: CueItem[] = lightsCtx
     ? [
         {
-          id: '__lights-off__',
+          id: CueId.LightsOff,
           label: 'Lights → 0%',
           durationMs: null,
           status: CueStatus.Pending
@@ -149,11 +148,10 @@ function buildShowCues({
   const resume: CueItem[] = needsResume
     ? [
         {
-          id: '__play-content__',
+          id: CueId.PlayContent,
           label: 'Play content',
           durationMs: null,
-          status: CueStatus.Pending,
-          concurrent: lightsCtx != null
+          status: CueStatus.Pending
         }
       ]
     : []
@@ -266,38 +264,23 @@ export async function streamPrebuilt(
 
   const videoCues = state.cues.filter(
     c =>
-      c.id !== '__stream-startup__' &&
-      c.id !== '__lights-dim__' &&
-      c.id !== '__lights-off__' &&
-      c.id !== '__play-content__'
+      c.id !== CueId.StreamStartup &&
+      c.id !== CueId.LightsDim &&
+      c.id !== CueId.LightsOff &&
+      c.id !== CueId.PlayContent
   )
   const timeline = buildPlaybackTimeline(videoCues, totalDurationMs)
   const hasTimeline = timeline.length > 0
 
   mutate({ phase: ShowPhase.LightsDimming })
   if (startupDelayMs > 0) {
-    updateCue('__stream-startup__', CueStatus.Waiting)
-  }
-  if (lightsCtx) {
-    updateCue('__lights-dim__', CueStatus.Active)
+    updateCue(CueId.StreamStartup, CueStatus.Waiting)
   }
 
   let playbackStart = 0
   let tickTimer: ReturnType<typeof setInterval> | null = null
-  let resumeTriggered = false
 
   const applyTick = (elapsed: number) => {
-    if (
-      resumeDelayMs &&
-      totalDurationMs &&
-      elapsed >= totalDurationMs - resumeDelayMs &&
-      !resumeTriggered
-    ) {
-      resumeTriggered = true
-      updateCue('__play-content__', CueStatus.Waiting)
-      backend.resumePlayback?.(target as never).catch(() => {})
-    }
-
     const activeCueLabel = hasTimeline
       ? (timeline.find(c => elapsed >= c.startMs && elapsed < c.endMs)?.label ?? null)
       : (videoCues[0]?.label ?? null)
@@ -335,34 +318,30 @@ export async function streamPrebuilt(
   const initialCues = state.cues.map(c => ({ ...c, status: CueStatus.Pending }))
 
   try {
-    if (lightsCtx) {
-      appendLog(`Lights → dim (${lightsCtx.dimPercent}%)`)
-    }
+    await backend.play(outputPath, target as never, signal, totalDurationMs, () => {
+      if (startupDelayMs > 0) {
+        updateCue(CueId.StreamStartup, CueStatus.Done)
+      }
+      mutate({ phase: ShowPhase.Playing })
+      appendLog('Streaming…')
+      playbackStart = Date.now()
+      applyTick(0)
+      tickTimer = setInterval(() => applyTick(Date.now() - playbackStart), 1000)
 
-    await Promise.all([
-      lightsCtx
-        ? Promise.race([
-            lightsCtx.client.dim(lightsCtx.lightIds, lightsCtx.dimPercent),
-            Bun.sleep(8000)
-          ])
-            .catch(() => {})
-            .then(() => {
-              appendLog('Lights dim done')
-              updateCue('__lights-dim__', CueStatus.Done)
-            })
-        : Promise.resolve(),
-
-      backend.play(outputPath, target as never, signal, totalDurationMs, () => {
-        if (startupDelayMs > 0) {
-          updateCue('__stream-startup__', CueStatus.Done)
-        }
-        mutate({ phase: ShowPhase.Playing })
-        appendLog('Streaming…')
-        playbackStart = Date.now()
-        applyTick(0)
-        tickTimer = setInterval(() => applyTick(Date.now() - playbackStart), 1000)
-      })
-    ])
+      if (lightsCtx) {
+        updateCue(CueId.LightsDim, CueStatus.Active)
+        appendLog(`Lights → dim (${lightsCtx.dimPercent}%)`)
+        Promise.race([
+          lightsCtx.client.dim(lightsCtx.lightIds, lightsCtx.dimPercent),
+          Bun.sleep(8000)
+        ])
+          .catch(() => {})
+          .then(() => {
+            appendLog('Lights dim done')
+            updateCue(CueId.LightsDim, CueStatus.Done)
+          })
+      }
+    })
   } finally {
     if (tickTimer !== null) {
       clearInterval(tickTimer)
@@ -371,7 +350,7 @@ export async function streamPrebuilt(
     await saveSession({ partial: false, outputPath, cues: initialCues, log: [] })
 
     mutate({ phase: ShowPhase.LightsOff, screen: AppScreen.ControlRoom })
-    updateCue('__lights-off__', CueStatus.Active)
+    updateCue(CueId.LightsOff, CueStatus.Active)
 
     if (lightsCtx) {
       appendLog('Lights → 0%')
@@ -382,10 +361,13 @@ export async function streamPrebuilt(
       appendLog('Lights off done')
     }
 
-    if (!signal.aborted && !resumeTriggered) {
-      updateCue('__play-content__', CueStatus.Active)
+    if (!signal.aborted && backend.resumePlayback) {
+      if (lightsCtx && resumeDelayMs) {
+        await Bun.sleep(resumeDelayMs)
+      }
+      updateCue(CueId.PlayContent, CueStatus.Active)
       appendLog('Resuming content')
-      await backend.resumePlayback?.(target as never)
+      backend.resumePlayback(target as never).catch(() => {})
     }
 
     mutate({
@@ -393,7 +375,7 @@ export async function streamPrebuilt(
       busy: false,
       cues: state.cues.map(c => ({
         ...c,
-        status: c.id === '__play-content__' ? CueStatus.Active : CueStatus.Done
+        status: c.id === CueId.PlayContent ? CueStatus.Active : CueStatus.Done
       }))
     })
 
@@ -443,7 +425,7 @@ export async function runShowSequence(signal: AbortSignal) {
         videoCues: partialCues,
         lightsCtx,
         needsResume,
-        startupDelayMs: backend.startupDelayMs,
+        startupDelayMs: partialCues.length > 0 ? backend.startupDelayMs : 0,
         dimPercent
       })
       mutate({ cues: partialMapped })
@@ -465,7 +447,7 @@ export async function runShowSequence(signal: AbortSignal) {
     videoCues: cues,
     lightsCtx,
     needsResume,
-    startupDelayMs: backend.startupDelayMs,
+    startupDelayMs: cues.length > 0 ? backend.startupDelayMs : 0,
     dimPercent
   })
 
@@ -478,7 +460,51 @@ export async function runShowSequence(signal: AbortSignal) {
     await waitForConfirm()
   }
 
-  await streamPrebuilt(outputPath, signal)
+  if (outputPath) {
+    await streamPrebuilt(outputPath, signal)
+  } else {
+    const { resumeDelayMs } = backend
+    const target = userConfig.streamTarget
+    mutate({ phase: ShowPhase.LightsDimming })
+    if (lightsCtx) {
+      updateCue(CueId.LightsDim, CueStatus.Active)
+      appendLog(`Lights → dim (${lightsCtx.dimPercent}%)`)
+      await Promise.race([
+        lightsCtx.client.dim(lightsCtx.lightIds, lightsCtx.dimPercent),
+        Bun.sleep(8000)
+      ]).catch(() => {})
+      updateCue(CueId.LightsDim, CueStatus.Done)
+      appendLog('Lights dim done')
+    }
+    mutate({ phase: ShowPhase.LightsOff, screen: AppScreen.ControlRoom })
+    updateCue(CueId.LightsOff, CueStatus.Active)
+    if (lightsCtx) {
+      appendLog('Lights → 0%')
+      await Promise.race([
+        lightsCtx.client.off(lightsCtx.lightIds),
+        Bun.sleep(8000)
+      ]).catch(() => {})
+      appendLog('Lights off done')
+    }
+    if (!signal.aborted && needsResume && backend.resumePlayback) {
+      if (lightsCtx && resumeDelayMs) {
+        await Bun.sleep(resumeDelayMs)
+      }
+      updateCue(CueId.PlayContent, CueStatus.Active)
+      appendLog('Resuming content')
+      backend.resumePlayback(target as never).catch(() => {})
+    }
+    mutate({
+      phase: ShowPhase.Done,
+      busy: false,
+      cues: state.cues.map(c => ({
+        ...c,
+        status: c.id === CueId.PlayContent ? CueStatus.Active : CueStatus.Done
+      }))
+    })
+    setTimeout(() => mutate({ phase: ShowPhase.Idle }), 3000)
+    stopWakeLock()
+  }
 }
 
 export async function runDevShow(signal: AbortSignal) {

@@ -34,9 +34,8 @@
   class:is-active={cue.status === CueStatus.Active}
   class:is-waiting={cue.status === CueStatus.Waiting}
   class:is-done={cue.status === CueStatus.Done}
-  class:is-concurrent={cue.concurrent}
 >
-  <span class="index">{cue.concurrent ? '┗' : String(index + 1).padStart(2, '0')}</span>
+  <span class="index">{String(index + 1).padStart(2, '0')}</span>
   <span class="label">{cue.label}</span>
   <span class="dur">{formatDuration(cue.durationMs)}</span>
   <StatusBadge state={STATE_MAP[cue.status]} label={cue.status} />
@@ -66,10 +65,6 @@
 
   .row.is-done {
     opacity: 0.5;
-  }
-
-  .row.is-concurrent {
-    padding-left: calc(var(--u3) + 10px);
   }
 
   .index {

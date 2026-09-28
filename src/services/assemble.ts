@@ -180,6 +180,10 @@ export async function assemblePreshow(input: AssembleInput): Promise<AssembleRes
     normalized.map(f => probeSegmentDuration(bins.ffprobe, f))
   )
 
+  if (normalized.length === 0) {
+    return { outputPath: '', segmentDurations: [] }
+  }
+
   const outputPath = join(input.outputDir, `marquee-${Date.now()}.mp4`)
 
   await new Promise<void>((resolve, reject) => {

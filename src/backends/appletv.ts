@@ -11,7 +11,7 @@ import { MarqueeError } from '../utils/errors.ts'
 import type { AppleTVConfig, StreamingBackend } from './types.ts'
 
 const STARTUP_DELAY_MS = 15_000
-const RESUME_DELAY_MS = 10_000
+const RESUME_DELAY_MS = 3_000
 
 export const appleTVBackend: StreamingBackend<AppleTVConfig> = {
   id: 'appletv',

@@ -31,6 +31,13 @@ export enum CueMode {
   Manual = 'manual'
 }
 
+export enum CueId {
+  StreamStartup = '__stream-startup__',
+  LightsDim = '__lights-dim__',
+  LightsOff = '__lights-off__',
+  PlayContent = '__play-content__'
+}
+
 export interface BuildProgress {
   label: string
   itemIndex: number
@@ -43,7 +50,6 @@ export interface CueItem {
   label: string
   durationMs: number | null
   status: CueStatus
-  concurrent?: boolean
 }
 
 export interface DeviceStatus {

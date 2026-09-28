@@ -191,7 +191,7 @@ export async function playViaAppleTV(
     onPlaybackStart?.()
 
     const TWO_HOURS = 2 * 60 * 60 * 1000
-    await abortableSleep(Math.max(0, (durationMs ?? TWO_HOURS) - startupDelayMs), signal)
+    await abortableSleep(durationMs ?? TWO_HOURS, signal)
   } finally {
     proc.kill()
     stopServer()

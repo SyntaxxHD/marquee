@@ -1,4 +1,11 @@
-import { BrowserWindow, Tray, Updater, Utils, defineElectrobunRPC } from 'electrobun/main'
+import {
+  ApplicationMenu,
+  BrowserWindow,
+  Tray,
+  Updater,
+  Utils,
+  defineElectrobunRPC
+} from 'electrobun/main'
 
 import { loadUserConfig } from '../config.ts'
 import { createWsTransport } from '../server/ws-transport.ts'
@@ -20,6 +27,43 @@ import {
 import type { StateBroadcaster } from './state.ts'
 
 const DEV_SERVER_URL = 'http://localhost:5173'
+
+ApplicationMenu.setApplicationMenu([
+  {
+    label: 'marquee',
+    submenu: [
+      { role: 'about' },
+      { type: 'separator' },
+      { role: 'hide' },
+      { role: 'hideOthers' },
+      { role: 'showAll' },
+      { type: 'separator' },
+      { role: 'quit' }
+    ]
+  },
+  {
+    label: 'Edit',
+    submenu: [
+      { role: 'undo' },
+      { role: 'redo' },
+      { type: 'separator' },
+      { role: 'cut' },
+      { role: 'copy' },
+      { role: 'paste' },
+      { role: 'delete' },
+      { role: 'selectAll' }
+    ]
+  },
+  {
+    label: 'Window',
+    submenu: [
+      { role: 'minimize' },
+      { role: 'zoom' },
+      { type: 'separator' },
+      { role: 'bringAllToFront' }
+    ]
+  }
+])
 
 async function getMainViewUrl(): Promise<string> {
   const channel = await Updater.localInfo.channel()

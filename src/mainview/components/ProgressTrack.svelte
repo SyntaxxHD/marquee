@@ -26,6 +26,6 @@
   .fill {
     height: 100%;
     background: var(--fill);
-    transition: width 250ms linear;
+    transition: width 500ms linear;
   }
 </style>

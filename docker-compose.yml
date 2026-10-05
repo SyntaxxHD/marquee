@@ -1,0 +1,14 @@
+services:
+  marquee:
+    build: .
+    image: ghcr.io/${GITHUB_REPOSITORY:-marquee/marquee}:latest
+    ports:
+      - '4242:4242'
+    volumes:
+      - marquee-config:/root/.config/marquee
+      - marquee-cache:/root/.cache/marquee
+    restart: unless-stopped
+
+volumes:
+  marquee-config:
+  marquee-cache:

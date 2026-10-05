@@ -6,7 +6,6 @@
   import Button from '../components/Button.svelte'
   import { Section, SectionState } from './setup-enums.ts'
   import SetupContent from './SetupContent.svelte'
-  import SetupDeployment from './SetupDeployment.svelte'
   import SetupLights from './SetupLights.svelte'
   import SetupOutput from './SetupOutput.svelte'
   import SetupPlayback from './SetupPlayback.svelte'
@@ -17,8 +16,7 @@
     [Section.Playback]: SectionState.Active,
     [Section.Content]: SectionState.Pending,
     [Section.Output]: SectionState.Pending,
-    [Section.Lights]: SectionState.Pending,
-    [Section.Deployment]: SectionState.Pending
+    [Section.Lights]: SectionState.Pending
   })
 
   let config = $state<UserConfig | null>(null)
@@ -26,7 +24,6 @@
   let contentRef = $state<{ save: () => Promise<void> } | undefined>(undefined)
   let outputRef = $state<{ save: () => Promise<void> } | undefined>(undefined)
   let lightsRef = $state<{ save: () => Promise<void> } | undefined>(undefined)
-  let deploymentRef = $state<{ save: () => Promise<void> } | undefined>(undefined)
 
   function setSection(s: Section) {
     activeSection = s
@@ -43,8 +40,6 @@
       await outputRef?.save()
     } else if (activeSection === Section.Lights) {
       await lightsRef?.save()
-    } else if (activeSection === Section.Deployment) {
-      await deploymentRef?.save()
     }
     await rpc.request.navigateTo({ screen: AppScreen.ControlRoom })
   }
@@ -76,8 +71,7 @@
     { id: Section.Playback, label: 'Playback Device' },
     { id: Section.Content, label: 'Content' },
     { id: Section.Output, label: 'Output' },
-    { id: Section.Lights, label: 'Lights' },
-    { id: Section.Deployment, label: 'Deployment' }
+    { id: Section.Lights, label: 'Lights' }
   ]
 </script>
 
@@ -97,9 +91,7 @@
             class="step-btn"
             class:is-active={activeSection === s.id}
             class:is-done={state === SectionState.Done}
-            disabled={state === SectionState.Pending &&
-              s.id !== Section.Lights &&
-              s.id !== Section.Deployment}
+            disabled={state === SectionState.Pending && s.id !== Section.Lights}
             onclick={() => setSection(s.id)}
           >
             <span class="step-num">
@@ -110,7 +102,7 @@
               {/if}
             </span>
             <span class="step-label">{s.label}</span>
-            {#if s.id === Section.Lights || s.id === Section.Deployment}
+            {#if s.id === Section.Lights}
               <span class="step-opt">opt.</span>
             {/if}
           </button>
@@ -155,12 +147,9 @@
           bind:this={lightsRef}
           oncomplete={() => {
             markDone(Section.Lights)
-            setSection(Section.Deployment)
           }}
           onskip={() => markDone(Section.Lights)}
         />
-      {:else if activeSection === Section.Deployment}
-        <SetupDeployment {config} bind:this={deploymentRef} />
       {/if}
     </main>
   </div>

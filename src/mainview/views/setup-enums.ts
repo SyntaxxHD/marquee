@@ -2,8 +2,7 @@ export enum Section {
   Playback = 'playback',
   Content = 'content',
   Output = 'output',
-  Lights = 'lights',
-  Deployment = 'deployment'
+  Lights = 'lights'
 }
 
 export enum SectionState {

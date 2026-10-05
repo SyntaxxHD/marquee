@@ -29,7 +29,6 @@ export interface UserConfig {
   lights: LightsConfig | null
   serverPort?: number
   serverBind?: 'localhost' | 'network'
-  autostart?: boolean
 }
 
 export interface Config {

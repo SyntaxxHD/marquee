@@ -68,7 +68,7 @@ async function main() {
 function ytDlpAsset(): string {
   switch (process.platform) {
     case 'linux':
-      return 'yt-dlp_linux'
+      return process.arch === 'arm64' ? 'yt-dlp_linux_aarch64' : 'yt-dlp_linux'
     case 'darwin':
       return 'yt-dlp_macos'
     case 'win32':

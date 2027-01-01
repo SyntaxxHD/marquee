@@ -33,7 +33,8 @@ const isElectrobun =
 if (isElectrobun) {
   new Electroview({ rpc })
 } else {
-  rpc.setTransport(createWsTransport(`ws://${window.location.host}/ws`))
+  const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  rpc.setTransport(createWsTransport(`${wsProtocol}//${window.location.host}/ws`))
 }
 
 function createWsTransport(wsUrl: string): RPCTransport {

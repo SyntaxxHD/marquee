@@ -84,6 +84,10 @@ export function createWsTransport(
 
     const url = new URL(req.url)
 
+    if (url.pathname === '/health') {
+      return Response.json({ status: 'ok' })
+    }
+
     if (devServerUrl) {
       const proxied = await fetch(`${devServerUrl}${url.pathname}${url.search}`).catch(
         () => null
